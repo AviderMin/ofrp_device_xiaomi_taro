@@ -1,6 +1,6 @@
 #!/system/bin/sh
 #
-# 采集 taro 系列(骁龙 8 Gen 1 / 8+ Gen 1 / 7+ Gen 2)机型做统一 TWRP 设备树所需的信息。
+# 采集 taro 系列(骁龙 8 Gen 1 / 8+ Gen 1 / 7+ Gen 2)机型做统一 OrangeFox 设备树所需的信息。
 #
 # 用法: 在【已开机的系统里】跑, 不是 recovery。不需要 root, 有 root 能多采两项。
 #

@@ -1,8 +1,7 @@
 #!/system/bin/sh
 
 # init execs this from init.recovery.qcom.rc before the recovery service starts.
-# It names the running device, sets the version suffix that TWRP reads once at
-# startup, and installs the ZIP64-safe unzip front-end.
+# It names the running device and publishes the OrangeFox model string.
 #
 # One image serves the whole family, so the identity comes from the hardware
 # rather than the build. ro.boot.hardware.sku is the codename the bootloader
@@ -77,38 +76,14 @@ set_device_name() {
 }
 
 set_identity() {
-    resetprop "ro.product.brand" "$1"
-    resetprop "ro.product.model" "$2"
-    # TWRP appends this to its version string: 3.7.1_16-<model>-by-qiqi.
-    resetprop "ro.twrp.device_version" "$(echo "$2" | tr ' ' '_')-by-qiqi"
+    for prefix in ro.product ro.product.system ro.product.vendor \
+                  ro.product.odm ro.product.product ro.product.system_ext; do
+        resetprop "${prefix}.brand" "$1"
+        resetprop "${prefix}.model" "$2"
+    done
+    # OrangeFox displays this value on its About page and dashboard.
+    resetprop "ro.orangefox.device_model" "$2"
     echo "I:identity: ${sku:-unknown sku} -> $1 $2" >> "${LOGF}"
-}
-
-# Route >4 GiB archives away from ziptool, which cannot extract past an
-# archive's 4 GiB mark and makes a HyperOS flash a silent no-op. See
-# unzip-zip64.
-install_zip64_unzip() {
-    if [ ! -x /system/bin/unzip-zip64 ] || [ ! -x /system/bin/7za ] ||
-            [ ! -x /system/bin/ziptool ]; then
-        echo "E:unzip-zip64: prerequisites missing, keeping stock unzip" >> "${LOGF}"
-        return 0
-    fi
-
-    # ziptool picks its personality from argv[0], so the stock behaviour stays
-    # reachable only through a link that is still named "unzip".
-    if [ ! -e /system/bin/.ziptool/unzip ]; then
-        if ! mkdir -p /system/bin/.ziptool ||
-                ! ln -s /system/bin/ziptool /system/bin/.ziptool/unzip; then
-            echo "E:unzip-zip64: cannot stage ziptool, keeping stock unzip" >> "${LOGF}"
-            return 0
-        fi
-    fi
-
-    if ln -sf /system/bin/unzip-zip64 /system/bin/unzip; then
-        echo "I:unzip-zip64: >4GiB archives now go through 7za" >> "${LOGF}"
-    else
-        echo "E:unzip-zip64: failed to redirect /system/bin/unzip" >> "${LOGF}"
-    fi
 }
 
 LOGF=/tmp/recovery.log
@@ -174,7 +149,5 @@ case "${sku}" in
         fi
         ;;
 esac
-
-install_zip64_unzip
 
 exit 0

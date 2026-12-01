@@ -1,4 +1,15 @@
-service vendor.wifi_hal_legacy /vendor/bin/hw/android.hardware.wifi@1.0-service
+# OrangeFox WLAN runtime for the QCA6490 family.
+#
+# Nothing runs at boot. The OrangeFox WLAN page sets sys.fox.wlan.up=1; this
+# one-shot service loads the matching vendor modules, brings the interface up
+# through the vendor HAL, and finally starts the supplicant service the page
+# talks to. Keeping the bring-up on demand keeps it off the boot-critical path.
+
+on property:sys.fox.wlan.up=1
+    start wifi-prepare
+    setprop sys.fox.wlan.up 0
+
+service vendor.wifi_hal_legacy /system/bin/hw/android.hardware.wifi@1.0-service
     interface android.hardware.wifi@1.0::IWifi default
     interface android.hardware.wifi@1.1::IWifi default
     interface android.hardware.wifi@1.2::IWifi default
@@ -9,26 +20,24 @@ service vendor.wifi_hal_legacy /vendor/bin/hw/android.hardware.wifi@1.0-service
     capabilities NET_ADMIN NET_RAW SYS_MODULE
     user root
     group root wifi inet gps
+    setenv LD_LIBRARY_PATH /vendor_lib64:/vendor/lib64:/system/lib64
     seclabel u:r:recovery:s0
     disabled
     oneshot
 
-# The recovery UI starts and stops this by name.
-service wpa_supplicant /system/bin/taro-wifi-control run
-    class main
+service wifi-prepare /system/bin/sh /system/bin/taro-wifi-prepare.sh
+    class late_start
     user root
-    group root wifi inet net_raw net_admin
+    group root radio wifi net_raw net_admin
     seclabel u:r:recovery:s0
     disabled
     oneshot
 
-# ctl.stop leaves the interface up and the old address published.
-on property:init.svc.wpa_supplicant=stopped
-    start taro-wifi-cleanup
-
-service taro-wifi-cleanup /system/bin/taro-wifi-control stop
+# The OrangeFox WLAN page starts, stops and queries this service through init.
+service wpa_supplicant /system/bin/wpa_supplicant -Dnl80211 -i wlan0 -O/tmp/recovery/sockets -c/system/etc/wifi/wpa_supplicant.conf
+    class late_start
     user root
-    group root wifi inet net_admin
+    group root wifi net_raw net_admin
     seclabel u:r:recovery:s0
     disabled
     oneshot

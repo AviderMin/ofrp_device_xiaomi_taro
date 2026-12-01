@@ -3,16 +3,14 @@
 
 DEVICE_PATH := device/xiaomi/taro
 
-# TWRP 16 minimal-manifest compatibility
+# OrangeFox 16 minimal-manifest compatibility
 ALLOW_MISSING_DEPENDENCIES := true
 BUILD_BROKEN_DUP_RULES := true
 BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES := true
 BUILD_BROKEN_NINJA_USES_ENV_VARS += RTIC_MPGEN
-BUILD_BROKEN_PLUGIN_VALIDATION := \
-    soong-libaosprecovery_defaults \
-    soong-libtwrpgui_defaults \
-    soong-libtwrpminui_defaults \
-    soong-vold_defaults
+
+# OF_* settings for OrangeFox live in fox_taro.mk.
+include $(DEVICE_PATH)/fox_taro.mk
 
 # Architecture
 TARGET_ARCH := arm64
@@ -28,6 +26,11 @@ TARGET_BOOTLOADER_BOARD_NAME := $(PRODUCT_PLATFORM)
 QCOM_BOARD_PLATFORMS += $(PRODUCT_PLATFORM)
 TARGET_NO_BOOTLOADER := true
 TARGET_USES_REMOTEPROC := true
+
+# One image serves every device in the family. OrangeFox compares an OTA
+# package's assert list against FOX_TARGET_DEVICES, so list every codename
+# instead of setting a single-device assert that would reject the rest.
+TARGET_OTA_ASSERT_DEVICE := marble,mayfly,mondrian,diting,unicorn,thor,cupid,zeus,ingres,taro
 
 # Recovery is a ramdisk-only A/B recovery image. The running kernel comes from
 # vendor_boot, so the prebuilt is used for build metadata/VINTF validation but
@@ -86,8 +89,8 @@ PLATFORM_SECURITY_PATCH := 2099-12-31
 VENDOR_SECURITY_PATCH := $(PLATFORM_SECURITY_PATCH)
 BOOT_SECURITY_PATCH := $(PLATFORM_SECURITY_PATCH)
 
-# Recovery layout. No TARGET_OTA_ASSERT_DEVICE: one image serves every device in
-# the family, and the assert would refuse to install on all but one of them.
+# Recovery layout. TARGET_OTA_ASSERT_DEVICE above lists every codename in the
+# family so OrangeFox can compare OTA assertions against FOX_TARGET_DEVICES.
 TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/recovery.fstab
 TARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888
 TARGET_RECOVERY_QCOM_RTC_FIX := true
@@ -131,6 +134,7 @@ TW_EXTRA_LANGUAGES := true
 # Relies on twrp.drm.fast_mode; the panel boots at 60 Hz.
 TW_FRAMERATE := 120
 TW_BRIGHTNESS_PATH := "/sys/class/backlight/panel0-backlight/brightness"
+TW_CUSTOM_CPU_TEMP_PATH := "/sys/devices/virtual/thermal/thermal_zone34/temp"
 TW_DEFAULT_BRIGHTNESS := 420
 TW_MAX_BRIGHTNESS := 4095
 TW_NO_SCREEN_BLANK := true
@@ -149,17 +153,10 @@ TW_OVERRIDE_SYSTEM_PROPS := \
     "ro.build.fingerprint=ro.vendor.build.fingerprint;ro.build.version.incremental"
 
 # Tools
-TW_ENABLE_ALL_PARTITION_TOOLS := true
 TW_INCLUDE_7ZA := true
-# Extract ext4 ROM VNDK APEX payloads into RAM without mounting them.
-TARGET_RECOVERY_DEVICE_MODULES += debugfs_static
-RECOVERY_BINARY_SOURCE_FILES += $(TARGET_OUT_EXECUTABLES)/debugfs_static
 TW_INCLUDE_FASTBOOTD := true
-TW_INCLUDE_LIBRESETPROP := true
 TW_INCLUDE_NTFS_3G := true
 TW_INCLUDE_REPACKTOOLS := true
-TW_INCLUDE_RESETPROP := true
-TW_USE_DMCTL := true
 TW_USE_TOOLBOX := true
 
 # Logging / build identity
@@ -170,43 +167,29 @@ RECOVERY_BINARY_SOURCE_FILES += \
     $(TARGET_OUT_EXECUTABLES)/debuggerd \
     $(TARGET_OUT_EXECUTABLES)/strace
 
-# None of these declare recovery_available, so build the platform variant and
-# copy it in, as debuggerd and strace above do. crash_dump needs
-# frameworks/libs/native_bridge_support, which taro-twrp16.xml restores, and
-# it now ships inside the com.android.runtime APEX -- nothing mounts APEX here,
-# but bionic hardcodes CRASH_DUMP_PATH as /system/bin/crash_dump64, so the APEX
-# output is copied there. No crash_dump32: there is no /system/lib to link to.
+# libdebuggerd_client and libprocinfo are copied for debuggerd. crash_dump
+# itself is not shipped: OrangeFox's recovery stack does not need it, and its
+# native_bridge dependencies are not part of the minimal OrangeFox manifest.
 TARGET_RECOVERY_DEVICE_MODULES += \
-    crash_dump \
     libdebuggerd_client \
     libprocinfo
-RECOVERY_BINARY_SOURCE_FILES += \
-    $(PRODUCT_OUT)/apex/com.android.runtime/bin/crash_dump64
 RECOVERY_LIBRARY_SOURCE_FILES += \
     $(TARGET_OUT_SHARED_LIBRARIES)/libdebuggerd_client.so \
     $(TARGET_OUT_SHARED_LIBRARIES)/libprocinfo.so
 
 TW_DEVICE_VERSION := taro-by-qiqi
-ifeq ($(TARGET_PRODUCT),twrp_taro_wifi)
-# Gates the WLAN GUI and network helpers. twrp_taro_wifi.mk installs the two
-# supplicant binaries from TWRP's own external/wpa_supplicant_8 fork.
-TW_INCLUDE_WIFI := true
+
+# OrangeFox WLAN runtime. OrangeFox builds and installs wpa_supplicant and
+# wpa_cli itself when OF_ENABLE_WLAN is set (see fox_taro.mk); this tree adds
+# the QCA6490 vendor HAL, kernel modules and the driver bring-up helper.
 TARGET_RECOVERY_DEVICE_MODULES += \
     android.hardware.wifi@1.0 \
-    dhcpdbg \
     libnl \
     libssl \
     taro_wifi_halctl
 RECOVERY_BINARY_SOURCE_FILES += \
-    $(TARGET_OUT_EXECUTABLES)/dhcpdbg \
     $(TARGET_OUT_EXECUTABLES)/taro_wifi_halctl
 RECOVERY_LIBRARY_SOURCE_FILES += \
     $(TARGET_OUT_SHARED_LIBRARIES)/android.hardware.wifi@1.0.so \
-    $(TARGET_OUT_VENDOR_SHARED_LIBRARIES)/android.hardware.security.keymint-V1-ndk.so \
-    $(TARGET_OUT_VENDOR_SHARED_LIBRARIES)/android.system.keystore2-V1-ndk.so \
-    $(TARGET_OUT_VENDOR_SHARED_LIBRARIES)/libkeystore-engine-wifi-hidl.so \
     $(TARGET_OUT_SHARED_LIBRARIES)/libnl.so \
     $(TARGET_OUT_SHARED_LIBRARIES)/libssl.so
-endif
-
-TW_DRM_TWO_STAGE_MODESET := true

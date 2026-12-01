@@ -5,6 +5,9 @@ ro.adb.secure=0
 service.adb.tcp.port=5555
 ro.boot.dynamic_partitions=true
 
+# Displayed by OrangeFox until variant-script.sh replaces it with the SKU model.
+ro.orangefox.device_model=taro
+
 # Battery / QTI HAL selection
 ro.charger.enable_suspend=1
 ro.hardware.bootctrl=qti

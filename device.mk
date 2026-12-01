@@ -19,7 +19,6 @@ PRODUCT_CHECK_PREBUILT_MAX_PAGE_SIZE := false
 AB_OTA_UPDATER := true
 AB_OTA_PARTITIONS += \
     boot \
-    init_boot \
     vendor_boot \
     recovery \
     vendor_dlkm \
@@ -32,8 +31,8 @@ PRODUCT_USE_DYNAMIC_PARTITIONS := true
 # Recovery runtime
 PRODUCT_PACKAGES += \
     android.hardware.boot@1.2-service \
+    android.hardware.fastboot@1.1-impl-mock \
     taro_health \
-    taro_haptics_launcher \
     android.hardware.gatekeeper@1.0 \
     android.hardware.keymaster@4.0 \
     android.hardware.keymaster@4.1 \
@@ -48,14 +47,6 @@ PRODUCT_PACKAGES += \
     update_engine_client \
     update_engine_sideload \
     update_verifier
-
-# crash_dump only installs inside the com.android.runtime APEX, and listing it
-# in TARGET_RECOVERY_DEVICE_MODULES is not enough: that becomes a required-module
-# edge which ALLOW_MISSING_DEPENDENCIES drops without a word, so the recovery
-# image was built with no crash_dump at all. Requesting the package directly
-# forces the build, and BoardConfig copies the APEX output into the ramdisk.
-PRODUCT_PACKAGES += \
-    crash_dump
 
 # Filesystem utilities
 PRODUCT_PACKAGES += \
@@ -74,6 +65,6 @@ PRODUCT_SYSTEM_PROPERTIES += \
     persist.sys.fuse.passthrough.enable=true \
     twrp.drm.fast_mode=true
 
-ifeq ($(TARGET_PRODUCT),twrp_taro_wifi)
+# This branch is the WiFi-enabled OrangeFox product; the WLAN runtime ships
+# unconditionally with it.
 $(call inherit-product, $(DEVICE_PATH)/wifi/wifi.mk)
-endif

@@ -5,6 +5,10 @@ DEVICE_PATH := device/xiaomi/taro
 
 $(call inherit-product, $(DEVICE_PATH)/device.mk)
 
+# OrangeFox settings (OF_*) live in fox_taro.mk; BoardConfig.mk also includes
+# it so the values are visible during board configuration.
+$(call inherit-product-if-exists, $(DEVICE_PATH)/fox_taro.mk)
+
 # One image serves the whole taro family, so the product is named after the
 # platform. variant-script.sh replaces the brand and model at startup with whatever
 # ro.boot.hardware.sku says the running device is.

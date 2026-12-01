@@ -1,13 +1,16 @@
-# TWRP Device Tree for Xiaomi Taro
+# OrangeFox Device Tree for Xiaomi Taro
 
-An unofficial TWRP 16 device tree for Xiaomi devices in the `taro` platform
-family. It provides a common arm64, ramdisk-only A/B recovery image for several
-Xiaomi, Redmi and POCO products, with device identity and hardware-specific
-modules selected at runtime.
+An unofficial OrangeFox R12.0 (fox_16.0) device tree for Xiaomi devices in the
+`taro` platform family. It builds a shared arm64, A/B recovery image with a
+dedicated recovery partition and selects the running device's identity and
+hardware-specific modules at startup.
+
+This branch (`fox_16.0_wifi`) targets the OrangeFox `fox_16.0` manifest and
+uses the upstream `fox_16.0_wifidev` recovery branch through
+[`manifests/fox_16.0_wifi.xml`](manifests/fox_16.0_wifi.xml). The WLAN page and
+its QCA6490 runtime are part of the product.
 
 ## Target Devices
-
-The shared product definitions cover the following device codenames:
 
 | Codename   | Device                           | SoC    |
 | ---------- | -------------------------------- | ------ |
@@ -21,122 +24,60 @@ The shared product definitions cover the following device codenames:
 | `zeus`     | Xiaomi 12 Pro                    | SM8450 |
 | `ingres`   | Redmi K50 Gaming / POCO F4 GT    | SM8450 |
 
-The `marble` hardware profile is the primary integrated target. Other codenames
-share the common recovery framework but may require their own touch firmware,
-vendor modules and device-specific files.
+One recovery image serves the whole family. The bootloader-reported
+`ro.boot.hardware.sku` and `ro.boot.hwc` choose the runtime brand, model and
+OrangeFox device name.
+
+## Build
+
+Use an OrangeFox `fox_16.0` source tree on a Linux x86_64 host:
+
+```bash
+repo init --depth=1 -u https://gitlab.com/OrangeFox/Manifest.git -b fox_16.0
+git clone -b fox_16.0_wifi <this-device-tree> device/xiaomi/taro
+mkdir -p .repo/local_manifests
+cp device/xiaomi/taro/manifests/fox_16.0_wifi.xml .repo/local_manifests/
+repo sync -c -j4 --no-clone-bundle --no-tags
+
+export FOX_BUILD_DEVICE=taro
+source build/envsetup.sh
+lunch twrp_taro-bp2a-eng
+mka recoveryimage
+```
+
+Or run the device-tree build helper from the source root:
+
+```bash
+FOX_SOURCE=$(pwd) bash device/xiaomi/taro/scripts/build.sh
+```
+
+The OrangeFox packaging step produces:
+
+- `out/target/product/taro/OrangeFox-R12.0-Unofficial-taro.img`
+- `out/target/product/taro/OrangeFox-R12.0-Unofficial-taro.zip`
+
+## Configuration Layout
+
+- `fox_taro.mk` holds all OrangeFox `OF_*` settings and is included by
+  `BoardConfig.mk`.
+- `vendorsetup.sh` exports the `FOX_*` build variables, gated on
+  `FOX_BUILD_DEVICE=taro`.
+- `wifi/` contains the QCA6490 vendor stack and the on-demand WLAN bring-up
+  used by OrangeFox's WLAN page. OrangeFox itself builds `wpa_supplicant` and
+  `wpa_cli` when `OF_ENABLE_WLAN` is set.
 
 ## Features
 
-- TWRP 16 recovery userspace based on Android 16/API 36 sources
-- arm64 A/B recovery with dynamic-partition and fastbootd support
+- OrangeFox R12.0 recovery userspace based on Android 16/API 36 sources
+- arm64 A/B recovery with dynamic partitions and fastbootd
 - File-based encryption and metadata encryption using fscrypt policy v2
-- QTI Keymaster, KeyMint, Gatekeeper and boot-control services, and the AOSP
+- QTI Keymaster, KeyMint, Gatekeeper and boot-control services, plus an AOSP
   AIDL health service
 - ADB, MTP, sideload, USB OTG and recovery partition tools
 - EROFS logical partitions and Android Verified Boot support
 - Runtime device identification for regional Xiaomi, Redmi and POCO models
 - Touch-module selection for different vendor kernel configurations
-- ZIP64-aware extraction for large update packages
-- Optional Wi-Fi-enabled product using the runtime in [`wifi/`](wifi/)
+- OrangeFox WLAN page backed by the QCA6490 vendor stack
 
-## Products
-
-| Product            | Description                                          |
-| ------------------ | ---------------------------------------------------- |
-| `twrp_taro`        | Base recovery product without the Wi-Fi runtime      |
-| `twrp_taro_wifi`   | Optional recovery product with WLAN support enabled |
-
-The two products share the same recovery framework. Wi-Fi is kept out of the
-base product because its HAL, firmware and kernel modules are vendor-specific.
-
-## Clone and Build
-
-Build on a Linux x86_64 host with `repo`, Git, Java and the standard Android
-build dependencies. TWRP 16 requires at least 16 GiB of RAM and about 120 GiB
-of free disk space.
-
-### Clone the Sources
-
-Initialize a TWRP 16 source tree and sync the base projects:
-
-```bash
-mkdir -p ~/android/twrp-taro
-cd ~/android/twrp-taro
-
-repo init \
-    -u https://github.com/TWRP-Test/platform_manifest_twrp_aosp.git \
-    -b twrp-16.0 \
-    --depth=1 \
-    --no-clone-bundle \
-    --partial-clone \
-    --clone-filter=blob:limit=10M
-repo sync \
-    -c \
-    --fail-fast \
-    --force-sync \
-    --no-clone-bundle \
-    --no-tags \
-    --optimized-fetch \
-    --prune \
-    -j2
-```
-
-Clone this device tree into the standard Android source layout, then install
-its local manifest. The manifest selects the recovery source required by this
-tree and restores `frameworks/libs/native_bridge_support`:
-
-```bash
-git clone \
-    https://github.com/lingqiqi5211/twrp_device_xiaomi_taro.git \
-    device/xiaomi/taro
-
-mkdir -p .repo/local_manifests
-cp device/xiaomi/taro/manifests/taro-twrp16.xml .repo/local_manifests/
-repo sync \
-    -c \
-    --fail-fast \
-    --force-sync \
-    --no-clone-bundle \
-    --no-tags \
-    --optimized-fetch \
-    --prune \
-    bootable/recovery frameworks/libs/native_bridge_support
-```
-
-### Build the Recovery
-
-Run the build script from the Android source root. It installs the device tree
-when needed, checks the recovery source, selects the product and builds the
-recovery image:
-
-```bash
-cd ~/android/twrp-taro
-TWRP_PRODUCT=twrp_taro \
-    bash device/xiaomi/taro/scripts/build.sh
-```
-
-To build the optional Wi-Fi product instead:
-
-```bash
-TWRP_PRODUCT=twrp_taro_wifi \
-    bash device/xiaomi/taro/scripts/build.sh
-```
-
-The generated images are placed at:
-
-- `out/target/product/taro/recovery.img`
-- `out-taro-wifi/target/product/taro/recovery.img`
-
-## References
-
-This tree follows the structure and conventions used by the following projects:
-
-- [TWRP](https://twrp.me/)
-- [TWRP AOSP platform manifest](https://github.com/TWRP-Test/platform_manifest_twrp_aosp)
-- [AviderMin/ofrp_device_xiaomi_marble](https://github.com/AviderMin/ofrp_device_xiaomi_marble)
-- [YuKongA/device_xiaomi_marble_TWRP](https://github.com/YuKongA/device_xiaomi_marble_TWRP)
-- [YuKongA/twrp_device_xiaomi_sm8850](https://github.com/YuKongA/twrp_device_xiaomi_sm8850)
-- [Kyuofox/twrp_device_xiaomi_sm8850](https://github.com/Kyuofox/twrp_device_xiaomi_sm8850)
-
-This is an unofficial community project and is not affiliated with Xiaomi or
-Team Win Recovery Project.
+This is an unofficial community project and is not affiliated with Xiaomi,
+Team Win Recovery Project or the OrangeFox Recovery Project.

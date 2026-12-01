@@ -1,25 +1,27 @@
-# Recovery Wi-Fi Runtime
+# OrangeFox WLAN Runtime
 
-This directory contains the optional Wi-Fi runtime for the `twrp_taro_wifi`
-product. It is not included in the base `twrp_taro` product.
+This directory contains the Wi-Fi runtime for the OrangeFox `twrp_taro`
+product. OrangeFox enables its WLAN page through `OF_ENABLE_WLAN` in
+`fox_taro.mk`; the device tree supplies the QCA6490 vendor stack below it.
 
-The runtime connects TWRP's WLAN interface to the vendor Wi-Fi stack through
-the QTI HIDL Wi-Fi HAL. It includes the recovery service definition, vendor
-Wi-Fi libraries and firmware configuration, kernel modules, a recovery-only
-`wpa_supplicant`, and the control and DHCP helpers used by TWRP's network UI.
+The runtime includes the recovery service definition, vendor Wi-Fi libraries
+and firmware configuration, kernel modules, the driver bring-up helper, and a
+recovery-only `wpa_supplicant.conf`. OrangeFox builds and installs
+`wpa_supplicant` and `wpa_cli` itself.
 
 ## Runtime Behavior
 
-- Starts the vendor Wi-Fi HAL and `wpa_supplicant` when Wi-Fi is enabled. The
-  init service is named `wpa_supplicant` and prepares the runtime itself, so
-  the recovery UI can start and stop it with `ctl.start`/`ctl.stop`. The UI
-  then runs the `dhcpcd` that TWRP installs with `TW_INCLUDE_WIFI`.
+- Starts `wpa_supplicant` (and the vendor Wi-Fi HAL only when the kernel driver
+  does not create `wlan0` directly) when the OrangeFox WLAN page is enabled.
+  The page sets `sys.fox.wlan.up=1`; init runs `taro-wifi-prepare.sh`, which
+  stages the factory `wlan_mac.bin` from `/persist`, prepares the driver,
+  unmounts temporary `/vendor_dlkm` and `/firmware` mounts, and starts the
+  `wpa_supplicant` service using `/system/etc/wifi/wpa_supplicant.conf`.
+- Replaces `/system/bin/dhcptool` with a synchronous wrapper (`taro-wifi-dhcptool.sh`)
+  over `dhcpdbg` so `net.<iface>.*` properties and `/etc/resolv.conf` are
+  updated immediately on every lease acquisition or network switch.
 - Uses `wlan0` and a recovery-local control socket under
   `/tmp/recovery/sockets`.
-- Publishes the active address, gateway and DNS values through recovery network
-  properties.
-- Stops the supplicant and clears network state when Wi-Fi is disabled while
-  retaining the vendor HAL and kernel modules for reuse.
 - Uses `update_config=0`, so credentials configured in recovery are held by the
   running process and are not written to the recovery image or persistent
   storage.

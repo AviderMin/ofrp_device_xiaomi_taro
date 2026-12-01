@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+    <!-- Use OrangeFox's WiFi-enabled recovery branch for this device tree. -->
+    <extend-project name="bootable/Recovery" path="bootable/recovery"
+        revision="refs/heads/fox_16.0_wifidev" />
+</manifest>

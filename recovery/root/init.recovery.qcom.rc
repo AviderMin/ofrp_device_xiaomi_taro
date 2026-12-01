@@ -25,8 +25,10 @@
 # ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
+import /init.recovery.wifi.rc
+
 on early-init
-    # TWRP mounts the vendor image over the ramdisk's own /vendor all through
+    # Recovery mounts the vendor image over the ramdisk's own /vendor all through
     # startup, so libqtikeymint.so resolves to either copy. The vendor image's
     # copy needs a keymint V1 library no recovery ships, which kills keymint-qti
     # at link time, so bind the ramdisk's directory where nothing can shadow it
@@ -39,13 +41,8 @@ on early-fs
     write /proc/sys/walt/sched_lib_mask_force 255
 
 on init
-    # TWRP skips a requested module whose name is already in /proc/modules. The
-    # vendor_boot touch driver loads on a kernel it was not built for and binds
-    # nothing, so unload it here, before recovery loads the vendor_dlkm copy.
-    exec u:r:recovery:s0 root root -- /system/bin/sh /system/bin/beforemodules.sh
-
-    # Names the running device and sets ro.twrp.device_version, which TWRP
-    # reads once at startup. The USB product string in init.recovery.usb.rc
+    # Names the running device and publishes ro.orangefox.device_model for
+    # the OrangeFox UI. The USB product string in init.recovery.usb.rc
     # expands ro.product.model at "on fs".
     exec u:r:recovery:s0 root root -- /system/bin/sh /system/bin/variant-script.sh
 
@@ -56,7 +53,7 @@ on init
     symlink /dev/block/platform/soc/${ro.boot.bootdevice} /dev/block/bootdevice
     wait /dev/block/bootdevice/by-name/ssd 10
 
-    # Before qseecomd. Holds TWRP's settings; a bind survives TWRP's unmounts.
+    # Before qseecomd. Holds OrangeFox's settings; a bind survives unmounts.
     mkdir /persist 0771 root root
     mkdir /mnt/vendor 0775 shell system
     mkdir /mnt/vendor/persist 0775 shell system
@@ -74,11 +71,7 @@ on fs
     chown system system /dev/ion
 
 # These Recovery properties are not exported to vendor init triggers.
-on property:twrp.device.runtime.ready=true && property:twrp.modules.loaded=true && property:twrp.haptics.kind=xiaomi
-    start twrp-vibrator-feature
-    start twrp-vibrator-alias
-
-on property:twrp.device.runtime.ready=true && property:twrp.modules.loaded=true
+on property:twrp.modules.loaded=true
     start twrp-check-thp
 
 on property:twrp.modules.loaded=true && property:twrp.touch.thp=true
@@ -95,6 +88,9 @@ on property:twrp.modules.loaded=true
     # Waiting here blocks init itself, including keystore control requests, so
     # move that wait into a one-shot helper service.
     start twrp-wait-for-battery
+    # AIDL QTI vibrator HAL; provides the IVibrator/default instance used by
+    # OrangeFox's minui and does not depend on the ROM's optional Xiaomi HAL.
+    start vendor.qti.vibrator
 
 on property:twrp.battery.ready=true
     # Keep firmware mounted until the ADSP has created the battery supply.
